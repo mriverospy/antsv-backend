@@ -55,7 +55,7 @@ public class RolService extends GenericSpecification<Rol> {
         Usuario currentUser = usuarioUtil.getUsuarioActual();
 
         boolean esAdminGeneral = currentUser.getRoles().stream()
-            .anyMatch(rol -> RolEnum.ADMINISTRADOR.getNombre().equals(rol.getNombre()));
+            .anyMatch(rol -> RolEnum.ADMINISTRADOR.coincide(rol));
 
         List<Rol> roles;
 
@@ -131,7 +131,7 @@ public class RolService extends GenericSpecification<Rol> {
         };
 
         for (RolEnum rolEnum : rolesInteres) {
-            rolRepository.findByNombre(rolEnum.getNombre())
+            rolRepository.findByCodigo(rolEnum.name())
                 .ifPresent(rol -> ids.add(rol.getIdRol()));
         }
 

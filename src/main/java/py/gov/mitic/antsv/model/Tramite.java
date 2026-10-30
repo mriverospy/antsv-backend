@@ -9,6 +9,7 @@ import lombok.Setter;
 @Table(name = "tramite", schema = "public")
 @Getter
 @Setter
+@org.hibernate.annotations.SQLRestriction("eliminado = false")
 public class Tramite {
 
     @Id
@@ -16,6 +17,7 @@ public class Tramite {
     @Column(name = "id_tramite")
     private Long id;
 
+    private boolean eliminado = false;
     private String numero;
     private Long idFormulario;
     private Long idSolicitante;
@@ -27,6 +29,12 @@ public class Tramite {
     private java.util.Map<String, Long> funcionesEjecutadas = java.util.Map.of();
     private boolean requiereRevision = true;
     private boolean requierePago = true;
+    private String modalidadAtencion = "ONLINE";
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private py.gov.mitic.htv.dto.CertificadoPlantilla certificadoPlantilla;
+    private String documentoBeneficiario;
+    private Long pagoRegistradoPor;
     private String referenciaPago;
     private Instant abonadoEn;
 

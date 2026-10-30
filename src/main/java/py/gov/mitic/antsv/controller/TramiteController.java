@@ -25,13 +25,20 @@ public class TramiteController {
     @PostMapping("/create")
     @PreAuthorize("hasAuthority('tramites:crear')")
     public ResponseEntity<ResponseDTO> crear(@Valid @RequestBody Crear d) {
-        return ok(service.crear(d.idTipoTramite()));
+        return ok(service.crear(d.idTipoTramite(), d.documentoBeneficiario()));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('tramites:ver','bandejas:ver')")
     public ResponseEntity<ResponseDTO> obtener(@PathVariable Long id) {
         return ok(service.obtener(id));
+    }
+
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasAuthority('tramites:editar')")
+    public ResponseEntity<ResponseDTO> eliminar(@PathVariable Long id, @RequestParam Long version) {
+        service.eliminar(id, version);
+        return ok("Trámite eliminado");
     }
 
     @GetMapping("/mis-tramites")
@@ -57,7 +64,7 @@ public class TramiteController {
     }
 
     @GetMapping("/bandeja")
-    @PreAuthorize("hasAuthority('bandejas:ver')")
+    @PreAuthorize("hasAnyAuthority('bandejas:ver','tramites:operar-presencial')")
     public ResponseEntity<ResponseDTO> bandeja(
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "10") int pageSize,
@@ -87,14 +94,14 @@ public class TramiteController {
     }
 
     @PostMapping("/{id}/pago")
-    @PreAuthorize("hasAuthority('tramites:pagar')")
+    @PreAuthorize("hasAnyAuthority('tramites:pagar','tramites:registrar-pago')")
     public ResponseEntity<ResponseDTO> pagar(@PathVariable Long id, @Valid @RequestBody Pago d) {
         return ok(service.pagar(id, d));
     }
 
     @PostMapping("/{id}/accion/{accion}")
     @PreAuthorize(
-        "hasAnyAuthority('tramites:editar','tramites:revisar','tramites:asignar','tramites:resolver')"
+        "hasAnyAuthority('tramites:editar','tramites:revisar','tramites:asignar','tramites:resolver','tramites:operar-presencial')"
     )
     public ResponseEntity<ResponseDTO> actuar(
         @PathVariable Long id,

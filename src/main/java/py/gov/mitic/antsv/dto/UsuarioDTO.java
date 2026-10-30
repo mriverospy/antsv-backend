@@ -20,6 +20,7 @@ public class UsuarioDTO {
 	private String password2;
 
 	private String nroDocumento;
+	private String fechaNacimiento;
 
 	private String nombre;
 

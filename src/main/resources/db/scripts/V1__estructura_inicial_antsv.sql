@@ -1,4 +1,4 @@
--- Esquema inicial ANTSV para una base vacía. No aplicar sobre el historial HTV.
+-- Esquema inicial ANTSV para una base vacía.
 -- Conserva las columnas escalares requeridas por los contratos Java actuales.
 
 CREATE TABLE public.archivo (

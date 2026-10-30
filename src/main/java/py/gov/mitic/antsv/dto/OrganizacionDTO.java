@@ -19,10 +19,13 @@ public class OrganizacionDTO {
 	private String telefonoMovil;
 	private String cantidadPersonas;
 	private String origen;
+
+	private Integer idDepartamento;
+	private Integer idDistrito;
+	private String departamento;
+	private String distrito;
 	private TipoOrganizacionDto tipoOrganizacion;
 	private UsuarioDTO usuarioCreacion;
-	private Long idCatalogoHtv;
-	private Long idRubro;
 	private Boolean esRepresentanteLegal;
 	private String estado;
 	private String representanteLegal;
@@ -38,27 +41,21 @@ public class OrganizacionDTO {
 	// Startups
 	private String sectorIndustria;
 	private String paginaWebRedes;
-	private String estadoProyecto;
 	private String referenteNombre;
 	private String referenteCargo;
 	// Entidades Gobierno
-	private String dependencia;
+	private String filial;
 	private String direccion;
 	private String tipo;
 
-	// Sin Organizacion Formal
-	private String tiempoDedicadoActividad;
 
 	// Academia
 	private String areaEspecializacion;
-	private Integer cantidadAlumnos;
 
 	private String referenciaImagen;
 	private String referenciaImagenBase64;
 	private String referenciaImagenNombre;
 
-	// Seccion Contenido
-	private Long idSeccionContenido;
 
 	// Recurso y Archivos
 	private Long idRecurso;

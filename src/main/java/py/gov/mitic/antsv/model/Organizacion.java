@@ -44,6 +44,12 @@ public class Organizacion implements Serializable {
 
 	private String origen;
 
+	@Column(name = "id_departamento")
+	private Integer idDepartamento;
+
+	@Column(name = "id_distrito")
+	private Integer idDistrito;
+
 	@ManyToOne
 	@JoinColumn(name = "id_tipo_organizacion")
 	private TipoOrganizacion tipoOrganizacion;
@@ -52,9 +58,7 @@ public class Organizacion implements Serializable {
 	@JoinColumn(name = "id_usuario_creacion", nullable = true)
 	private Usuario usuarioCreacion;
 
-	private Long idCatalogoHtv;
 
-	private Long idRubro;
 
 	private Boolean esRepresentanteLegal;
 
@@ -87,30 +91,24 @@ public class Organizacion implements Serializable {
 	// Startaps
 	private String sectorIndustria;
 	private String paginaWebRedes;
-	private String estadoProyecto;
 	private String referenteNombre;
 	private String referenteCargo;
 
 	// Entidades Gobierno
-	private String dependencia;
+	private String filial;
 	private String direccion;
 	private String tipo;
 
-	// Sin Organizacion Formal
-	private String tiempoDedicadoActividad;
 
 	// Academia
 	private String areaEspecializacion;
 
-	private Integer cantidadAlumnos;
 
 	private String referenciaImagen;
 
 	@Column(name = "id_recurso")
 	private Long idRecurso;
 
-	@Column(name = "id_seccion_contenido", insertable = false, updatable = false)
-	private Long idSeccionContenido;
 
 
 	public Organizacion() {

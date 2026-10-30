@@ -22,5 +22,6 @@ public interface RolRepository extends JpaRepository<Rol, Long>, JpaSpecificatio
     List<Rol> findRolesAdministradorOrganizacion(@Param("idsRoles") List<Long> idsRoles);
 
     Optional<Rol> findByNombre(String nombre);
+    Optional<Rol> findByCodigo(String codigo);
 
 }

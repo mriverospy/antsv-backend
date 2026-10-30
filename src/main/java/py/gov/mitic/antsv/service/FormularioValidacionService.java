@@ -179,19 +179,26 @@ public class FormularioValidacionService {
         d.campos().forEach(c -> campos.put(c.codigo(), c));
         for (var f : d.funciones()) {
             exigir(f != null && validoCodigo(f.codigo()) && codigos.add(f.codigo()), "Código de función inválido o duplicado");
-            exigir("SII_CONSULTAR_PERSONA".equals(f.funcion()) && f.versionFuncion() == 1, "Función o versión no soportada");
-            exigir(Set.of("AL_SALIR_DEL_CAMPO", "AL_CAMBIAR_SELECCION", "MANUAL").contains(java.util.Objects.toString(f.evento(), "")), "Evento no soportado");
-            var origen = campos.get(f.origen());
-            exigir(origen != null && origen.grupo() == null && Set.of("TEXT", "SELECT", "RADIO").contains(origen.tipo()), "El origen debe ser un campo raíz de texto o selección");
-            exigir(!"AL_CAMBIAR_SELECCION".equals(f.evento()) || Set.of("SELECT", "RADIO").contains(origen.tipo()), "Seleccione un campo de selección para este evento");
-            exigir(f.entradas() != null && f.entradas().size() == 1, "La consulta requiere el número de documento");
-            var entrada = f.entradas().getFirst();
-            exigir(entrada != null && "numeroDocumento".equals(entrada.parametro()) && f.origen().equals(entrada.campo()), "Vincule numeroDocumento al campo origen");
-            entradas.add(entrada.campo());
-            exigir(f.salidas() != null && f.salidas().size() == 3, "Mapee nombres, apellidos y fechaNacimiento");
+            boolean local = FuncionFormularioRegistry.esLocal(f);
+            exigir((local || "SII_CONSULTAR_PERSONA".equals(f.funcion())) && f.versionFuncion() == 1, "Función o versión no soportada");
+            if (local) {
+                exigir(Set.of("AL_CARGAR_FORMULARIO", "MANUAL").contains(java.util.Objects.toString(f.evento(), "")), "Evento local no soportado");
+                exigir((f.origen() == null || f.origen().isBlank()) && f.entradas() != null && f.entradas().isEmpty(), "La función local no requiere entradas ni campo origen");
+                exigir(f.salidas() != null && !f.salidas().isEmpty() && f.salidas().size() <= FuncionFormularioRegistry.SALIDAS_LOCAL.size(), "Seleccione las salidas de la sesión local");
+            } else {
+                exigir(Set.of("AL_SALIR_DEL_CAMPO", "AL_CAMBIAR_SELECCION", "MANUAL").contains(java.util.Objects.toString(f.evento(), "")), "Evento no soportado");
+                var origen = campos.get(f.origen());
+                exigir(origen != null && origen.grupo() == null && Set.of("TEXT", "SELECT", "RADIO").contains(origen.tipo()), "El origen debe ser un campo raíz de texto o selección");
+                exigir(!"AL_CAMBIAR_SELECCION".equals(f.evento()) || Set.of("SELECT", "RADIO").contains(origen.tipo()), "Seleccione un campo de selección para este evento");
+                exigir(f.entradas() != null && f.entradas().size() == 1, "La consulta requiere el número de documento");
+                var entrada = f.entradas().getFirst();
+                exigir(entrada != null && "numeroDocumento".equals(entrada.parametro()) && f.origen().equals(entrada.campo()), "Vincule numeroDocumento al campo origen");
+                entradas.add(entrada.campo());
+                exigir(f.salidas() != null && f.salidas().size() == 3, "Mapee nombres, apellidos y fechaNacimiento");
+            }
             var atributos = new HashSet<String>();
             for (var salida : f.salidas()) {
-                exigir(salida != null && Set.of("nombres", "apellidos", "fechaNacimiento").contains(java.util.Objects.toString(salida.atributo(), "")) && atributos.add(salida.atributo()), "Salida inválida o duplicada");
+                exigir(salida != null && (local ? FuncionFormularioRegistry.SALIDAS_LOCAL.keySet() : Set.of("nombres", "apellidos", "fechaNacimiento")).contains(java.util.Objects.toString(salida.atributo(), "")) && atributos.add(salida.atributo()), "Salida inválida o duplicada");
                 String contexto = "Función " + f.codigo() + ", salida " + salida.atributo() + ": ";
                 exigir(salida.campo() != null && !salida.campo().isBlank(), contexto + "seleccione un campo destino");
                 var destino = campos.get(salida.campo());

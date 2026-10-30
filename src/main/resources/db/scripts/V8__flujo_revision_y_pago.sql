@@ -29,7 +29,7 @@ FROM tramite t WHERE t.id_tramite = a.id_tramite AND a.fin IS NULL
     AND t.estado IN ('EN_PROCESO','FINALIZADO');
 UPDATE tramite SET id_responsable = NULL WHERE estado IN ('EN_PROCESO','FINALIZADO');
 
--- Nombres canónicos de ANTSV, sin depender de IDs generados en instalaciones nuevas.
+-- Nombres de roles de ANTSV.
 UPDATE rol SET nombre = 'Tramitante ANTSV' WHERE nombre = 'TRAMITANTE_ANTSV'
     AND NOT EXISTS (SELECT 1 FROM rol WHERE nombre = 'Tramitante ANTSV');
 UPDATE rol SET nombre = 'Revisor ANTSV' WHERE nombre = 'REVISOR_ANTSV'
@@ -46,6 +46,7 @@ JOIN usuario_rol ur ON ur.id_rol = anterior.id_rol
 JOIN rol actual ON actual.nombre = nombres.actual
 WHERE NOT EXISTS (SELECT 1 FROM usuario_rol existente
     WHERE existente.id_usuario = ur.id_usuario AND existente.id_rol = actual.id_rol);
+    --Insertar permisos de trámite y asignarlos a los roles correspondientes.
 INSERT INTO permiso(nombre, descripcion)
 SELECT 'tramites:registrar-pago', 'Registrar un pago confirmado con referencia de comprobante'
 WHERE NOT EXISTS (SELECT 1 FROM permiso WHERE nombre = 'tramites:registrar-pago');

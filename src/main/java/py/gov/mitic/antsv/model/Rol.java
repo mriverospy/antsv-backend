@@ -48,6 +48,9 @@ public class Rol implements Serializable {
 	@Column(length = 100)
 	private String descripcion;
 
+    @Column(unique = true, updatable = false, length = 80)
+    private String codigo;
+
 	private String nombre;
 
 	// bi-directional many-to-many association to Permiso

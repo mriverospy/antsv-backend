@@ -23,6 +23,10 @@ public class TipoTramite {
     private boolean permiteSolicitud;
     private boolean requiereRevision = true;
     private boolean requierePago = true;
+    private String modalidadAtencion = "ONLINE";
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private py.gov.mitic.htv.dto.CertificadoPlantilla certificadoPlantilla;
 
     @Transient
     private String estado = "BORRADOR";

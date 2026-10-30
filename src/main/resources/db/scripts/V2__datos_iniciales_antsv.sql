@@ -1,4 +1,4 @@
--- Catálogos y permisos de la aplicación vigente; sin usuarios ni datos operativos.
+-- Catálogos, permisos y cuenta administradora inicial de la aplicación.
 
 INSERT INTO public.rol (nombre, descripcion, estado) VALUES ('ADMINISTRADOR', 'Administrador de ANTSV', true);
 
@@ -78,3 +78,44 @@ INSERT INTO public.tipo_recurso (nombre, estado) VALUES
 INSERT INTO public.tipo_documento (nombre, descripcion, id_tipo_recurso, estado)
 SELECT 'Archivo', 'Tipo de documento por defecto para ' || nombre, id_tipo_recurso, true
 FROM public.tipo_recurso;
+
+-- Cuenta inicial para el acceso a la instalación.
+DO $administrador$
+DECLARE
+    administrador_id bigint;
+    rol_id bigint;
+    metodo_id bigint;
+BEGIN
+    IF EXISTS (SELECT 1 FROM public.usuario WHERE usuario = 'lcardozo') THEN
+        RETURN;
+    END IF;
+
+    SELECT id_rol INTO STRICT rol_id FROM public.rol
+    WHERE nombre = 'ADMINISTRADOR' AND estado = true;
+    SELECT id_metodo_registro INTO STRICT metodo_id FROM public.metodo_registro
+    WHERE codigo = 'MU' AND estado = true;
+
+    INSERT INTO public.usuario
+        (usuario, nombre, apellido, email, password, salt, estado, estado_registro, fecha_expiracion)
+    VALUES
+        ('lcardozo', 'Administrador', 'Sistema', 'lcardozo@example.test',
+         '$2b$12$VpRZvB9tHFR1MYTGV1y7seD6nAwUxmHgOSOOCaWZ.dnkisIc9seoO',
+         '', true, 'APROBADO', NULL)
+    RETURNING id_usuario INTO administrador_id;
+
+    INSERT INTO public.usuario_rol (id_usuario, id_rol)
+    VALUES (administrador_id, rol_id);
+    INSERT INTO public.usuario_metodo_registro (id_usuario, id_metodo_registro)
+    VALUES (administrador_id, metodo_id);
+END $administrador$;
+
+-- Organización inicial. V12 renombra dependencia a filial y agrega su ubicación.
+INSERT INTO public.organizacion
+    (id_organizacion, nombre, nombre_fantasia, nro_documento, correo_electronico,
+     origen, estado, fecha_creacion, dependencia)
+VALUES
+    (1, 'ANTSV', 'ANTSV', '123', 'antsv@antsv.gov.py', 'antsv', 'PENDIENTE',
+     '2026-09-23 16:11:01.301', 'Filial Asuncion Grado 1');
+
+SELECT setval('public.organizacion_id_organizacion_seq',
+    (SELECT max(id_organizacion) FROM public.organizacion), true);

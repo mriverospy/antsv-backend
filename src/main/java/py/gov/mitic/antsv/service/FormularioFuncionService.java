@@ -45,6 +45,7 @@ public class FormularioFuncionService {
             var f = formularios.obtener(t.getIdFormulario()).funciones().stream()
                 .filter(x -> x.codigo().equals(codigo)).findFirst().orElseThrow(() -> new TramiteException(400, "Función no configurada en este trámite"));
             registro.exigirDisponible(f);
+            exigir(!FuncionFormularioRegistry.esLocal(f), "Los datos locales se resuelven al guardar el formulario");
             exigir(p.entradas() != null && p.entradas().keySet().equals(Set.of("numeroDocumento")), "Entradas de consulta inválidas");
             String documento = normalizar(p.entradas().get("numeroDocumento"));
             exigir(!documento.isBlank() && documento.length() <= 80, "Número de documento inválido");
@@ -94,6 +95,18 @@ public class FormularioFuncionService {
         for (var respuesta : respuestas) exigir(claves.add(Arrays.asList(respuesta.campo(), respuesta.instancia())), "Respuesta duplicada");
         var resultado = new ArrayList<>(respuestas);
         for (var funcion : f.funciones()) {
+            if (FuncionFormularioRegistry.esLocal(funcion)) {
+                exigir(!referencias.containsKey(funcion.codigo()), "La función local no admite referencias de consultas externas");
+                var datos = registro.ejecutar(funcion, Map.of());
+                for (var salida : funcion.salidas()) {
+                    String valor = datos.get(salida.atributo());
+                    if (presentar && funcion.obligatoriaParaPresentar())
+                        exigir(valor != null && !valor.isBlank(), "Complete " + salida.atributo() + " en su perfil u organización");
+                    resultado.removeIf(r -> salida.campo().equals(r.campo()));
+                    if (valor != null) resultado.add(new Respuesta(salida.campo(), null, TextNode.valueOf(valor)));
+                }
+                continue;
+            }
             String entrada = respuestas.stream().filter(r -> funcion.origen().equals(r.campo()) && r.instancia() == null)
                 .map(r -> r.valor() == null ? "" : normalizar(r.valor().asText())).findFirst().orElse("");
             TramiteFuncionEjecucion e = null;

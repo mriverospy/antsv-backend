@@ -40,15 +40,32 @@ public class TramiteService {
 
     @Transactional
     public Map<String, Object> crear(Long tipo) {
+        return crear(tipo, null);
+    }
+
+    @Transactional
+    public Map<String, Object> crear(Long tipo, String documentoBeneficiario) {
         acceso.exigirPermiso("tramites:crear");
         // Mismo bloqueo que la publicación: la versión se elige de forma atómica.
         var configuracion = tipos.bloquear(tipo).orElseThrow(() -> new TramiteException(404, "Tipo inexistente"));
+        Long usuario = acceso.usuario();
+        var existentes = tramites.enCurso(tipo, usuario, PageRequest.of(0, 1));
+        boolean presencial = "PRESENCIAL".equals(configuracion.getModalidadAtencion());
+        if (presencial) {
+            acceso.exigirPermiso("tramites:operar-presencial");
+        } else if (!existentes.isEmpty()) return detalle(existentes.get(0));
         var f = formularios.vigente(tipo);
         var t = new Tramite();
         t.setIdFormulario(f.getId());
         t.setRequiereRevision(configuracion.isRequiereRevision());
         t.setRequierePago(configuracion.isRequierePago());
-        t.setIdSolicitante(acceso.usuario());
+        t.setIdSolicitante(usuario); // En presencial, es el operador que captura el expediente.
+        t.setModalidadAtencion(configuracion.getModalidadAtencion());
+        t.setCertificadoPlantilla(configuracion.getCertificadoPlantilla());
+        if (presencial) {
+            t.setDocumentoBeneficiario(documentoBeneficiario == null || documentoBeneficiario.isBlank() ? null : documentoBeneficiario.trim());
+            t.setIdResponsable(usuario);
+        }
         tramites.saveAndFlush(t);
         t.setNumero(
             "ANTSV-" + Instant.now().atZone(ZoneOffset.UTC).getYear() + "-" + String.format("%08d", t.getId())
@@ -72,18 +89,52 @@ public class TramiteService {
     public Map<String, Object> listar(
         boolean bandeja, int page, int size, String estado, String numero, boolean asignados, boolean enCurso
     ) {
-        acceso.exigirPermiso(bandeja ? "bandejas:ver" : "tramites:ver");
+        if (bandeja && !acceso.permiso("bandejas:ver")) acceso.exigirPermiso("tramites:operar-presencial");
+        else acceso.exigirPermiso(bandeja ? "bandejas:ver" : "tramites:ver");
         exigir(page >= 0 && size >= 1 && size <= 100, "Paginación inválida");
         Long usuario = acceso.usuario();
         var result = tramites.findAll(
             (root, query, cb) -> {
                 var filtros = new ArrayList<Predicate>();
-                filtros.add(
-                    bandeja
-                        ? cb.isNotNull(root.get("presentadoEn"))
-                        : cb.equal(root.get("idSolicitante"), usuario)
+                var presencialPropio = cb.and(
+                    cb.equal(root.get("modalidadAtencion"), "PRESENCIAL"),
+                    cb.equal(root.get("idSolicitante"), usuario)
                 );
-                if (!bandeja && enCurso) filtros.add(cb.notEqual(root.get("estado"), "FINALIZADO"));
+                if (bandeja) {
+                    // El operador ve sus presenciales, incluidos borradores; el revisor mantiene su bandeja.
+                    var presentados = cb.isNotNull(root.get("presentadoEn"));
+                    if (acceso.permiso("bandejas:ver")) {
+                        filtros.add(acceso.permiso("tramites:operar-presencial")
+                            ? cb.or(presentados, presencialPropio) : presentados);
+                    } else filtros.add(presencialPropio);
+                } else {
+                    filtros.add(cb.equal(root.get("idSolicitante"), usuario));
+                    filtros.add(cb.equal(root.get("modalidadAtencion"), "ONLINE"));
+                }
+                if (!bandeja && enCurso) {
+                    filtros.add(cb.notEqual(root.get("estado"), "FINALIZADO"));
+                    // Elegir el expediente vigente antes de filtrar y paginar, incluso si hay duplicados previos.
+                    var posteriores = query.subquery(Long.class);
+                    var otro = posteriores.from(Tramite.class);
+                    var formularioActual = posteriores.from(Formulario.class);
+                    var formularioOtro = posteriores.from(Formulario.class);
+                    posteriores.select(otro.get("id")).where(
+                        cb.equal(formularioActual.get("id"), root.get("idFormulario")),
+                        cb.equal(formularioOtro.get("id"), otro.get("idFormulario")),
+                        cb.equal(formularioActual.get("idTipoTramite"), formularioOtro.get("idTipoTramite")),
+                        cb.equal(otro.get("modalidadAtencion"), "ONLINE"),
+                        cb.equal(otro.get("idSolicitante"), usuario),
+                        cb.notEqual(otro.get("estado"), "FINALIZADO"),
+                        cb.or(
+                            cb.greaterThan(otro.<Instant>get("actualizadoEn"), root.<Instant>get("actualizadoEn")),
+                            cb.and(
+                                cb.equal(otro.get("actualizadoEn"), root.get("actualizadoEn")),
+                                cb.greaterThan(otro.<Long>get("id"), root.<Long>get("id"))
+                            )
+                        )
+                    );
+                    filtros.add(cb.or(cb.equal(root.get("modalidadAtencion"), "PRESENCIAL"), cb.not(cb.exists(posteriores))));
+                }
                 if (bandeja && asignados) filtros.add(cb.equal(root.get("idResponsable"), usuario));
                 if (estado != null && !estado.isBlank()) filtros.add(cb.equal(root.get("estado"), estado));
                 if (numero != null && !numero.isBlank()) filtros.add(
@@ -131,6 +182,18 @@ public class TramiteService {
             "El expediente cambió. Vuelva a cargarlo antes de continuar"
         );
         return t;
+    }
+
+    @Transactional
+    public void eliminar(Long id, Long version) {
+        acceso.exigirPermiso("tramites:editar");
+        var t = bloquear(id, version);
+        if (!acceso.propietario(t)) throw new TramiteException(403, "Solo el solicitante puede eliminar su trámite");
+        if ("FINALIZADO".equals(t.getEstado())) throw new TramiteException(409, "No se puede eliminar un trámite finalizado");
+        evento(t, "ELIMINAR", t.getEstado(), t.getEstado(), "Trámite eliminado por el solicitante", true);
+        t.setEliminado(true);
+        tocar(t);
+        tramites.flush();
     }
 
     public List<Respuesta> respuestas(Long id) {
@@ -258,7 +321,7 @@ public class TramiteService {
         datos.guardar(revision);
         t.setPresentadoEn(Instant.now());
         String destino = t.isRequiereRevision() ? "EN_VERIFICACION" :
-            (t.isRequierePago() ? "EN_REVISION" : "FINALIZADO");
+            (t.isRequierePago() ? "EN_REVISION" : destinoSinPago(t));
         cambiar(t, destino, "PRESENTAR", "Solicitud presentada", true);
         datos.flush();
         return detalle(t);
@@ -282,7 +345,7 @@ public class TramiteService {
                         u
                             .getRoles()
                             .stream()
-                            .filter(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.REVISOR_ANTSV.getNombre().equals(r.getNombre()))
+                            .filter(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.REVISOR_ANTSV.coincide(r))
                             .flatMap(r -> r.getPermisos().stream())
                             .anyMatch(p -> p.getNombre().equals("tramites:revisar")),
                     "El responsable debe ser un Revisor ANTSV activo con permiso de revisión"
@@ -333,13 +396,18 @@ public class TramiteService {
                 exigir(t.isRequiereRevision() && t.getEstado().equals("EN_VERIFICACION"),
                     "La solicitud no está pendiente de verificación");
                 String destino = accion.equals("rechazar") ? "EN_PROCESO" :
-                    (t.isRequierePago() ? "EN_REVISION" : "FINALIZADO");
+                    (t.isRequierePago() ? "EN_REVISION" : destinoSinPago(t));
                 cambiar(t, destino, accion.toUpperCase(Locale.ROOT), motivo(d), true);
                 if (accion.equals("rechazar")) cerrarAsignacion(t);
             }
             case "finalizar" -> {
-                acceso.exigirPermiso("bandejas:ver");
-                acceso.exigirPermiso("tramites:resolver");
+                exigir(t.getCertificadoPlantilla() == null, "Este trámite finaliza al descargar su certificado");
+                if (!acceso.operadorPresencial(t)) {
+                    acceso.exigirPermiso("bandejas:ver");
+                    acceso.exigirPermiso("tramites:resolver");
+                }
+                if ("PRESENCIAL".equals(t.getModalidadAtencion()) && !acceso.operadorPresencial(t))
+                    throw new TramiteException(403, "Solo el operador del trámite puede finalizarlo");
                 exigir(t.getEstado().equals("ABONADO"), "Solo se puede finalizar una solicitud abonada");
                 cambiar(t, "FINALIZADO", "FINALIZAR", motivo(d), true);
             }
@@ -351,17 +419,27 @@ public class TramiteService {
 
     @Transactional
     public Map<String, Object> pagar(Long id, Pago d) {
-        acceso.exigirPermiso("tramites:pagar");
         var t = bloquear(id, d.version());
-        if (!acceso.pagador(t)) throw new TramiteException(403, "Solo el tramitante solicitante puede pagar su trámite");
+        boolean presencial = "PRESENCIAL".equals(t.getModalidadAtencion());
+        acceso.exigirPermiso(presencial ? "tramites:registrar-pago" : "tramites:pagar");
+        if (!acceso.pagador(t)) throw new TramiteException(403, "No tiene autorización para registrar el pago de este trámite");
         exigir(t.isRequierePago() && t.getEstado().equals("EN_REVISION"),
             "El trámite no está pendiente de pago");
-        // Provisional: reemplazar por la confirmación de la pasarela al integrar pagos reales.
-        t.setReferenciaPago("SIMULADO-" + UUID.randomUUID());
+        // El pago online continúa simulado hasta integrar la confirmación de la pasarela.
+        t.setPagoRegistradoPor(acceso.usuario());
+        t.setReferenciaPago((presencial ? "PRESENCIAL-" : "SIMULADO-") + UUID.randomUUID());
         t.setAbonadoEn(Instant.now());
-        cambiar(t, "ABONADO", "ABONAR", "Pago simulado por el tramitante: " + t.getReferenciaPago(), true);
+        cambiar(t, "ABONADO", "ABONAR", (presencial ? "Pago presencial registrado: " : "Pago simulado por el tramitante: ") + t.getReferenciaPago(), true);
         datos.flush();
         return detalle(t);
+    }
+
+    private String destinoSinPago(Tramite t) {
+        return t.getCertificadoPlantilla() != null ? "LISTO_PARA_CERTIFICADO" : "FINALIZADO";
+    }
+
+    public void finalizarPorCertificado(Tramite t, String folio) {
+        cambiar(t, "FINALIZADO", "EMITIR_CERTIFICADO", "Certificado emitido: " + folio, true);
     }
 
     private void cerrarAsignacion(Tramite t) {

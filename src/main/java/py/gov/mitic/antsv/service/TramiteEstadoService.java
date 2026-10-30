@@ -9,10 +9,11 @@ import py.gov.mitic.htv.exceptions.TramiteException;
 public class TramiteEstadoService {
 
     private static final Map<String, Set<String>> TRANSICIONES = Map.of(
-        "EN_PROCESO", Set.of("EN_VERIFICACION", "EN_REVISION", "FINALIZADO"),
-        "EN_VERIFICACION", Set.of("EN_PROCESO", "EN_REVISION", "FINALIZADO"),
+        "EN_PROCESO", Set.of("EN_VERIFICACION", "EN_REVISION", "LISTO_PARA_CERTIFICADO", "FINALIZADO"),
+        "EN_VERIFICACION", Set.of("EN_PROCESO", "EN_REVISION", "LISTO_PARA_CERTIFICADO", "FINALIZADO"),
         "EN_REVISION", Set.of("ABONADO"),
-        "ABONADO", Set.of("FINALIZADO")
+        "ABONADO", Set.of("FINALIZADO"),
+        "LISTO_PARA_CERTIFICADO", Set.of("FINALIZADO")
     );
 
     public void validar(String origen, String destino) {

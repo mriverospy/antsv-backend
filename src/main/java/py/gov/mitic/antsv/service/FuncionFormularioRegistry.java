@@ -11,7 +11,14 @@ import py.gov.mitic.htv.exceptions.TramiteException;
 @Service
 @RequiredArgsConstructor
 public class FuncionFormularioRegistry {
+    public static final String LOCAL = "LOCAL_SESION";
+    public static final Map<String, String> SALIDAS_LOCAL = Map.of(
+        "filial", "TEXT",
+        "nombreOrganizacion", "TEXT", "numeroDocumentoOrganizacion", "TEXT", "departamento", "TEXT", "distrito", "TEXT");
     private final ObjectProvider<SiiPersonaClient> sii;
+    private final DatosSesionLocalService local;
+
+    public static boolean esLocal(Funcion f) { return LOCAL.equals(f.funcion()); }
 
     public List<Map<String, Object>> catalogo() {
         return List.of(Map.of(
@@ -19,10 +26,15 @@ public class FuncionFormularioRegistry {
             "nombre", "SII: consultar datos del solicitante", "disponible", sii.getIfAvailable() != null,
             "entradas", Map.of("numeroDocumento", "TEXT"),
             "salidas", Map.of("nombres", "TEXT", "apellidos", "TEXT", "fechaNacimiento", "DATE"),
-            "ejemplo", Map.of("nombres", "Persona de prueba", "apellidos", "Ejemplo simulado", "fechaNacimiento", "1990-01-15")));
+            "ejemplo", Map.of("nombres", "Persona de prueba", "apellidos", "Ejemplo simulado", "fechaNacimiento", "1990-01-15")), Map.of(
+            "codigo", LOCAL, "version", 1, "nombre", "Local: datos de la institución y filial", "disponible", true,
+            "entradas", Map.of(), "salidas", SALIDAS_LOCAL,
+            "ejemplo", Map.of("filial", "Filial de prueba", "nombreOrganizacion", "Institución de prueba",
+                "numeroDocumentoOrganizacion", "80000000-0", "departamento", "Central", "distrito", "San Lorenzo")));
     }
 
     public void exigirDisponible(Funcion f) {
+        if (esLocal(f) && f.versionFuncion() == 1) return;
         if (!"SII_CONSULTAR_PERSONA".equals(f.funcion()) || f.versionFuncion() != 1)
             throw new TramiteException(400, "Función desconocida");
         if (sii.getIfAvailable() == null)
@@ -31,6 +43,7 @@ public class FuncionFormularioRegistry {
 
     public Map<String, String> ejecutar(Funcion f, Map<String, String> entradas) {
         exigirDisponible(f);
+        if (esLocal(f)) return local.actuales();
         var persona = sii.getObject().consultar(entradas.get("numeroDocumento"));
         if (persona.isEmpty()) return Map.of();
         var p = persona.get();

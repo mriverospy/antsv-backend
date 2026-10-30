@@ -146,6 +146,21 @@ public class Usuario implements Serializable {
 		this.estado = estado;
 	}
 
+    public Usuario(Long idUsuario, String username, String nombre, String apellido, Boolean estado,
+            String nroDocumento, String fechaNacimiento) {
+        this(idUsuario, username, nombre, apellido, estado);
+        this.nroDocumento = nroDocumento;
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    @com.fasterxml.jackson.annotation.JsonProperty("documento")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public String getDocumento() { return nroDocumento; }
+
+    @com.fasterxml.jackson.annotation.JsonProperty("fecha_nacimiento")
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public String getFechaNacimientoSesion() { return fechaNacimiento; }
+
 	public Usuario(Long idUsuario, String username, String nombre, String apellido, Boolean estado, List<Rol> roles) {
 		super();
 		this.idUsuario = idUsuario;

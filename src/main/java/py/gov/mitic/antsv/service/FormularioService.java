@@ -70,6 +70,9 @@ public class FormularioService {
         t.setOrden(d.orden());
         if (d.requiereRevision() != null) t.setRequiereRevision(d.requiereRevision());
         if (d.requierePago() != null) t.setRequierePago(d.requierePago());
+        if (d.modalidadAtencion() != null) t.setModalidadAtencion(d.modalidadAtencion());
+        if (d.certificadoPlantilla() != null) d.certificadoPlantilla().validar();
+        t.setCertificadoPlantilla(d.certificadoPlantilla());
         return conEstadoPublicacion(tipos.save(t));
     }
 

@@ -52,21 +52,28 @@ public class TramiteAccesoService {
         ) throw new TramiteException(409, "El trámite no está en un estado editable");
     }
 
+    public boolean operadorPresencial(Tramite t) {
+        return "PRESENCIAL".equals(t.getModalidadAtencion()) && propietario(t) && permiso("tramites:operar-presencial");
+    }
+
     public boolean pagador(Tramite t) {
+        if ("PRESENCIAL".equals(t.getModalidadAtencion()))
+            return operadorPresencial(t) && permiso("tramites:registrar-pago");
         return propietario(t) && usuarios.getUsuarioActual().getRoles().stream()
-            .anyMatch(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.TRAMITANTE_ANTSV.getNombre().equals(r.getNombre()));
+            .anyMatch(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.TRAMITANTE_ANTSV.coincide(r));
     }
 
     public boolean puedePagar(Tramite t) {
-        return permiso("tramites:pagar") && pagador(t) && t.isRequierePago() && t.getEstado().equals("EN_REVISION");
+        return ("PRESENCIAL".equals(t.getModalidadAtencion()) || permiso("tramites:pagar")) && pagador(t) && t.isRequierePago() && t.getEstado().equals("EN_REVISION");
     }
 
     public boolean revisor() {
         return usuarios.getUsuarioActual().getRoles().stream()
-            .anyMatch(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.REVISOR_ANTSV.getNombre().equals(r.getNombre()));
+            .anyMatch(r -> Boolean.TRUE.equals(r.getEstado()) && RolEnum.REVISOR_ANTSV.coincide(r));
     }
 
     public void funcionario(Tramite t, String permiso) {
+        if (operadorPresencial(t)) return;
         if (!revisor()) throw new TramiteException(403, "Se requiere el rol Revisor ANTSV");
         exigirPermiso("bandejas:ver");
         exigirPermiso(permiso);

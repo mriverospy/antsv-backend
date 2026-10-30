@@ -54,6 +54,9 @@ public class AuthenticationService {
     private UsuarioRepository usuarioRepository;
 
     @Autowired
+    private DatosSesionLocalService datosSesionLocal;
+
+    @Autowired
     ArchivoService archivoService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
@@ -211,6 +214,9 @@ public class AuthenticationService {
         Organizacion organizacion = usuarioOrganizacionRepository.findFirstOrganizacionByUsuario(usuario);
         if (organizacion != null) {
             OrganizacionDTO organizacionDTO = MapperUtil.map(organizacion, OrganizacionDTO.class, modelMapper);
+            var ubicacion = datosSesionLocal.ubicacion(organizacion);
+            organizacionDTO.setDepartamento(ubicacion.get("departamento"));
+            organizacionDTO.setDistrito(ubicacion.get("distrito"));
             cargarNombreArchivoDTO(organizacionDTO);
             return organizacionDTO;
         }

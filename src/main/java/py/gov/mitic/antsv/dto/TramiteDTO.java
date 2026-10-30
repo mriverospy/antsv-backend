@@ -16,16 +16,26 @@ public final class TramiteDTO {
         boolean permiteSolicitud,
         int orden,
         Boolean requiereRevision,
-        Boolean requierePago
+        Boolean requierePago,
+        @Pattern(regexp = "ONLINE|PRESENCIAL") String modalidadAtencion,
+        @jakarta.validation.Valid CertificadoPlantilla certificadoPlantilla
     ) {
+        public Tipo(String codigo, String nombre, String descripcion, boolean activo, boolean permiteSolicitud, int orden,
+                    Boolean requiereRevision, Boolean requierePago, String modalidadAtencion) {
+            this(codigo, nombre, descripcion, activo, permiteSolicitud, orden, requiereRevision, requierePago, modalidadAtencion, null);
+        }
+        public Tipo(String codigo, String nombre, String descripcion, boolean activo, boolean permiteSolicitud, int orden,
+                    Boolean requiereRevision, Boolean requierePago) {
+            this(codigo, nombre, descripcion, activo, permiteSolicitud, orden, requiereRevision, requierePago, null);
+        }
         public Tipo(String codigo, String nombre, String descripcion, boolean activo, boolean permiteSolicitud, int orden) {
-            this(codigo, nombre, descripcion, activo, permiteSolicitud, orden, null, null);
+            this(codigo, nombre, descripcion, activo, permiteSolicitud, orden, null, null, null);
         }
     }
 
     public record Pago(@NotNull Long version) {}
 
-    public record Crear(@NotNull Long idTipoTramite) {}
+    public record Crear(@NotNull Long idTipoTramite, @Size(max = 80) String documentoBeneficiario) {}
 
     public record Respuesta(String campo, String instancia, JsonNode valor) {}
 

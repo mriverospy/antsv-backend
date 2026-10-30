@@ -42,7 +42,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import py.gov.mitic.htv.dto.*;
 import py.gov.mitic.htv.dto.auth.AuthenticationRequest;
 import py.gov.mitic.htv.dto.auth.IdentidadPersonaDTO;
-import py.gov.mitic.htv.constants.ROLES;
 import py.gov.mitic.htv.dto.shared.ResponseDTO;
 import py.gov.mitic.htv.dto.shared.TableDTO;
 import py.gov.mitic.htv.enums.RolEnum;
@@ -105,8 +104,8 @@ public class UsuarioService extends GenericSpecification<Usuario> implements Use
 	@Value("${htv.admin.linK.acceso.plataforma}")
 	private String linkAccesoPlataformaAdmin;
 
-    @Value("${ie.registro.rol-id:" + ROLES.TRAMITANTE_ANTSV + "}")
-    private Long rolRegistroIE = ROLES.TRAMITANTE_ANTSV;
+    @Value("${ie.registro.rol-codigo:TRAMITANTE_ANTSV}")
+    private String codigoRolRegistroIE = RolEnum.TRAMITANTE_ANTSV.name();
 
     /**
      * Registra únicamente ciudadanos nuevos, usando el rol configurado en el servidor.
@@ -131,7 +130,7 @@ public class UsuarioService extends GenericSpecification<Usuario> implements Use
         if (usuarioRepository.findByUsername(identidad.getSub()) != null) {
             throw new BadRequestException("El nombre de usuario ya existe para otro documento");
         }
-        Rol rol = rolRepository.findById(rolRegistroIE)
+        Rol rol = rolRepository.findByCodigo(codigoRolRegistroIE)
                 .orElseThrow(() -> new BadRequestException("No existe el rol configurado para el registro IE"));
         if (!Boolean.TRUE.equals(rol.getEstado())) {
             throw new BadRequestException("El rol configurado para el registro IE está inactivo");
@@ -193,7 +192,7 @@ public class UsuarioService extends GenericSpecification<Usuario> implements Use
 
 		// Verificar si es Administrador General
 		boolean esAdminGeneral = currentUser.getRoles().stream()
-				.anyMatch(rol -> RolEnum.ADMINISTRADOR.getNombre().equals(rol.getNombre()));
+				.anyMatch(rol -> RolEnum.ADMINISTRADOR.coincide(rol));
 		Specification<Usuario> specification = (root, query, cb) -> {
 			Join<Usuario, Rol> rolJoin = root.join("roles", JoinType.LEFT);
 
@@ -255,6 +254,7 @@ public class UsuarioService extends GenericSpecification<Usuario> implements Use
 			dto.setNombre(u.getNombre());
 			dto.setApellido(u.getApellido());
 			dto.setNroDocumento(u.getNroDocumento());
+			dto.setFechaNacimiento(u.getFechaNacimiento());
 			dto.setNacionalidad(u.getNacionalidad());
 			dto.setFechaExpiracion(u.getFechaExpiracion() != null ? u.getFechaExpiracion().toString() : null);
 			dto.setEstado(u.getEstado());
@@ -545,7 +545,7 @@ public class UsuarioService extends GenericSpecification<Usuario> implements Use
 			Usuario currentUser = usuarioUtil.getUsuarioActual();
 			// Verificar si es Administrador General
 			boolean esAdminGeneral = currentUser.getRoles().stream()
-					.anyMatch(rol -> RolEnum.ADMINISTRADOR.getNombre().equals(rol.getNombre()));
+					.anyMatch(rol -> RolEnum.ADMINISTRADOR.coincide(rol));
 			List<Organizacion> organizaciones;
 			if (!esAdminGeneral) {
 				organizaciones = usuarioOrganizacionRepository

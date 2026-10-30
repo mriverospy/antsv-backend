@@ -17,13 +17,13 @@ import py.gov.mitic.htv.repository.projections.UsuarioPermisoDTO;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long>, JpaSpecificationExecutor<Usuario> {
 
-    @Query("select distinct u from Usuario u join u.roles r join r.permisos p where u.estado=true and r.estado=true and r.nombre='Revisor ANTSV' and p.nombre='tramites:revisar'")
+    @Query("select distinct u from Usuario u join u.roles r join r.permisos p where u.estado=true and r.estado=true and (r.codigo='REVISOR_ANTSV' or (r.codigo is null and r.nombre='Revisor ANTSV')) and p.nombre='tramites:revisar'")
     List<Usuario> findRevisoresTramites();
 
     @Query("SELECT u FROM Usuario u WHERE u.username=?1")
     Usuario findByUsername(String username);
 
-    @Query("SELECT new Usuario(u.idUsuario, u.username, u.nombre, u.apellido, u.estado) "
+    @Query("SELECT new Usuario(u.idUsuario, u.username, u.nombre, u.apellido, u.estado, u.nroDocumento, u.fechaNacimiento) "
             + " FROM Usuario u WHERE u.username=?1")
     Usuario findByUserSession(String username);
 

@@ -1,5 +1,7 @@
 package py.gov.mitic.htv.constants;
 
+/** IDs históricos: no usar para resolver roles. Usar RolEnum y Rol.codigo. */
+@Deprecated
 public final class ROLES {
     public static final long ADMINISTRADOR = 1L;
     public static final long INSTRUCTOR = 7L;

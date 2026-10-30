@@ -1,4 +1,4 @@
-
+--Se agrega la columna funciones a la tabla formulario para almacenar las funciones que se pueden ejecutar en el formulario.
 ALTER TABLE formulario ADD COLUMN funciones jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE formulario ADD CONSTRAINT formulario_funciones_array CHECK (jsonb_typeof(funciones) = 'array');
 ALTER TABLE tramite ADD COLUMN funciones_ejecutadas jsonb NOT NULL DEFAULT '{}'::jsonb;

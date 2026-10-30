@@ -1,0 +1,62 @@
+-- Roles del sistema con identidad estable; conserva IDs, usuarios y permisos existentes.
+ALTER TABLE public.rol ADD COLUMN codigo varchar(80) UNIQUE;
+INSERT INTO public.rol(nombre,descripcion,estado)
+SELECT 'Instructor','Operador de trámites presenciales',true
+WHERE NOT EXISTS (SELECT 1 FROM public.rol WHERE nombre='Instructor');
+UPDATE public.rol SET codigo = CASE nombre
+ WHEN 'ADMINISTRADOR' THEN 'ADMINISTRADOR'
+ WHEN 'Instructor' THEN 'INSTRUCTOR'
+ WHEN 'Tramitante ANTSV' THEN 'TRAMITANTE_ANTSV'
+ WHEN 'Revisor ANTSV' THEN 'REVISOR_ANTSV'
+ WHEN 'Supervisor Tramites ANTSV' THEN 'SUPERVISOR_TRAMITES_ANTSV' END
+WHERE nombre IN ('ADMINISTRADOR','Instructor','Tramitante ANTSV','Revisor ANTSV','Supervisor Tramites ANTSV');
+INSERT INTO public.rol_permiso(id_rol,id_permiso)
+SELECT r.id_rol,p.id_permiso FROM public.rol r CROSS JOIN public.permiso p
+WHERE r.codigo='INSTRUCTOR' AND p.nombre IN
+ ('tramites:operar-presencial','tramites:registrar-pago','tramites:ver','tramites:crear','tramites:editar','tramites:presentar',
+  'usuarios:obtenerMiPerfil','usuarios:editarMiPerfil','usuarios:editarMiClave')
+AND NOT EXISTS (SELECT 1 FROM public.rol_permiso rp WHERE rp.id_rol=r.id_rol AND rp.id_permiso=p.id_permiso);
+
+-- Modelo inicial derivado del formulario publicado vigente, sin expedientes ni datos de personas.
+-- En instalaciones existentes no reemplaza el tipo ni sus versiones/configuraciones.
+DO $provision$
+DECLARE tipo bigint; formulario_id bigint;
+BEGIN
+ IF EXISTS (SELECT 1 FROM public.tipo_tramite WHERE codigo='CERT_PRIMEROS_AUX') THEN RETURN; END IF;
+ INSERT INTO public.tramite_catalogo(codigo,nombre,activo,tabla,columna_codigo,columna_descripcion)
+ VALUES ('COD_NAC','Nacionalidades',true,'nacionalidad','id','gentilicio') ON CONFLICT(codigo) DO NOTHING;
+ INSERT INTO public.tipo_tramite(codigo,nombre,descripcion,activo,permite_solicitud,orden,requiere_revision,requiere_pago,modalidad_atencion,certificado_plantilla)
+ VALUES ('CERT_PRIMEROS_AUX','Solicitud de Certificado de Primeros Auxilios','Atención presencial a cargo del instructor.',true,true,8,true,true,'PRESENCIAL',
+ '{"titulo": "CERTIFICADO", "leyenda": "Este documento será el único válido para trámites relacionados con la licencia de conducir, como uno de los requisitos establecidos en el Art. 25 de la Ley 5016/2014 “Ley Nacional de Tránsito y Seguridad Vial”.", "version": 1, "firmantes": [{"origen": "campo_responsable_institucion", "etiqueta": "Autoridad o Responsable de la Filial", "obligatorio": false}, {"origen": "campo_nombre_capacitador campo_apellido_capacitador", "etiqueta": "Capacitador", "obligatorio": false}], "secciones": [{"campos": [{"origen": "campo_nombre_institucion", "etiqueta": "1.1 Nombre de la Institución", "obligatorio": true}, {"origen": "campo_departamento_institucion", "etiqueta": "1.2 Departamento", "obligatorio": true}, {"origen": "campo_municipio_institucion", "etiqueta": "1.3 Ciudad", "obligatorio": true}, {"origen": "campo_filial_institucion", "etiqueta": "1.4 Filial", "obligatorio": true}, {"origen": "campo_responsable_institucion", "etiqueta": "1.5 Responsable de la filial", "obligatorio": true}, {"origen": "campo_nombre_capacitador campo_apellido_capacitador", "etiqueta": "1.6 Capacitador", "obligatorio": true}, {"origen": "campo_ci_capacitador", "etiqueta": "1.7 R.U.C. del Capacitador", "obligatorio": false}], "titulo": "1. Datos de la Institución Habilitada"}, {"campos": [{"origen": "campo_nombre_alumno campo_apellido_alumno", "etiqueta": "2.1 Nombre y Apellido", "obligatorio": true}, {"origen": "campo_nacimiento_alumno", "etiqueta": "2.2 Fecha de Nacimiento", "obligatorio": true}, {"origen": "campo_ci_alumno", "etiqueta": "2.3 CI del Alumno", "obligatorio": false}, {"origen": "campo_nacionalidad_alumno", "etiqueta": "2.4 Nacionalidad", "obligatorio": true}], "titulo": "2. Datos del Alumno"}, {"campos": [{"origen": "modalidadAtencion", "etiqueta": "3.1 Modalidad", "obligatorio": true}, {"origen": "campo_fecha_capacitacion", "etiqueta": "3.2 Fecha de la Capacitación", "obligatorio": true}, {"origen": "campo_resultado", "etiqueta": "3.3 Resultado", "obligatorio": true}, {"origen": "campo_carga_horaria", "etiqueta": "3.4 Carga horaria", "obligatorio": true}], "titulo": "3. Datos de la Capacitación"}], "subtitulo": "Capacitación en Conocimientos Básicos de Primeros Auxilios para el Manejo de Escenas de Siniestros Viales"}'::jsonb) RETURNING id_tipo_tramite INTO tipo;
+ INSERT INTO public.formulario(id_tipo_tramite,nombre,numero_version,estado,version,funciones,fundamento_publicacion,publicado_en)
+ VALUES (tipo,'Solicitud de Certificado de Primeros Auxilios',1,'PUBLICADO',0,'[{"codigo": "consulta_1", "evento": "AL_CARGAR_FORMULARIO", "origen": "", "funcion": "LOCAL_SESION", "salidas": [{"campo": "campo_departamento_institucion", "atributo": "departamento", "presentacion": "ENTRADA"}, {"campo": "campo_municipio_institucion", "atributo": "distrito", "presentacion": "ENTRADA"}, {"campo": "campo_filial_institucion", "atributo": "filial", "presentacion": "ENTRADA"}, {"campo": "campo_nombre_institucion", "atributo": "nombreOrganizacion", "presentacion": "ENTRADA"}, {"campo": "campo_ruc_institucion", "atributo": "numeroDocumentoOrganizacion", "presentacion": "ENTRADA"}], "entradas": [], "versionFuncion": 1, "obligatoriaParaPresentar": true}]'::jsonb, 'Provisión inicial basada en el modelo publicado',now()) RETURNING id_formulario INTO formulario_id;
+ INSERT INTO public.formulario_seccion(id_formulario,orden,codigo,titulo) VALUES (formulario_id,0,'seccion_datos_institucion','DATOS DE LA INSTITUCIÓN HABILITADA');
+ INSERT INTO public.formulario_seccion(id_formulario,orden,codigo,titulo) VALUES (formulario_id,1,'seccion_datos_alumno','DATOS DEL ALUMNO');
+ INSERT INTO public.formulario_seccion(id_formulario,orden,codigo,titulo) VALUES (formulario_id,2,'seccion_datos_capacitacion','DATOS DE LA CAPACITACIÓN');
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,0,'campo_nombre_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'Nombre de la Institución',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,1,'campo_ruc_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'RUC de la Institución	',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,2,'campo_filial_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'Filial',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,3,'campo_departamento_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'Departamento',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,4,'campo_municipio_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'Municipio',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,5,'campo_correo_insitucion',NULL,NULL,'seccion_datos_institucion',NULL,'Correo electrónico filial',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,6,'campo_responsable_institucion',NULL,NULL,'seccion_datos_institucion',NULL,'Responsable Filial',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,7,'campo_ci_capacitador',NULL,NULL,'seccion_datos_institucion',NULL,'Número de CI del Capacitador',true,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,8,'campo_nombre_capacitador',NULL,NULL,'seccion_datos_institucion',NULL,'Nombres',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,9,'campo_apellido_capacitador',NULL,NULL,'seccion_datos_institucion',NULL,'Apellidos',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'DATE','',NULL,10,'campo_nacimiento_capacitador',NULL,NULL,'seccion_datos_institucion',NULL,'Fecha de Nacimiento',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'SELECT','',NULL,11,'campo_nacionalidad_capacitador',NULL,NULL,'seccion_datos_institucion','COD_NAC','Nacionalidad',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,12,'campo_ci_alumno',NULL,NULL,'seccion_datos_alumno',NULL,'Número de CI del Alumno',true,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,13,'campo_nombre_alumno',NULL,NULL,'seccion_datos_alumno',NULL,'Nombres',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,14,'campo_apellido_alumno',NULL,NULL,'seccion_datos_alumno',NULL,'Apellidos',true,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'DATE','',NULL,15,'campo_nacimiento_alumno',NULL,NULL,'seccion_datos_alumno',NULL,'Fecha de Nacimiento',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'SELECT','',NULL,16,'campo_nacionalidad_alumno',NULL,NULL,'seccion_datos_alumno','COD_NAC','Nacionalidad',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,17,'campo_residencia_alumno',NULL,NULL,'seccion_datos_alumno',NULL,'Residencia',false,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'DATE','',NULL,19,'campo_fecha_capacitacion',NULL,NULL,'seccion_datos_capacitacion',NULL,'Fecha de la capacitación',true,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXT','',NULL,20,'campo_carga_horaria',NULL,NULL,'seccion_datos_capacitacion',NULL,'Carga Horaria',true,250);
+ INSERT INTO public.formulario_campo(id_formulario,tipo,ayuda,grupo,orden,codigo,maximo,minimo,seccion,catalogo,etiqueta,requerido,longitud_maxima) VALUES (formulario_id,'TEXTAREA','',NULL,21,'campo_resultado',NULL,NULL,'seccion_datos_capacitacion',NULL,'Resultado',true,250);
+ INSERT INTO public.formulario_requisito(id_formulario,orden,codigo,maximo,minimo,nombre,descripcion,extensiones,tamanio_maximo_mb) VALUES (formulario_id,0,'documento_foto_alumno',1,1,'Foto','Adjunte la foto del alumno.','jpeg,jpeg,png',10);
+ INSERT INTO public.campo_opcion(id_formulario,campo,codigo,etiqueta,orden)
+ SELECT formulario_id,c.codigo,n.id::text,n.gentilicio,row_number() OVER (PARTITION BY c.codigo ORDER BY n.id)-1
+ FROM public.formulario_campo c CROSS JOIN public.nacionalidad n
+ WHERE c.id_formulario=formulario_id AND c.catalogo='COD_NAC';
+END $provision$;

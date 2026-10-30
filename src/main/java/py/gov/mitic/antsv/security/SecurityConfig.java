@@ -57,6 +57,7 @@ public class SecurityConfig {
 				.csrf(csrf -> csrf.disable())
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/set-password/**").permitAll()
+						.requestMatchers(org.springframework.http.HttpMethod.GET, "/certificados/validar/**").permitAll()
 						.requestMatchers("/archivo/imagen/**").permitAll() // Endpoint público para servir imágenes
 						.requestMatchers("/api/auth/file-validations/**")
 						.permitAll() // Endpoint público para validaciones
