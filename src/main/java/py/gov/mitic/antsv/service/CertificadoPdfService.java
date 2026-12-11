@@ -21,7 +21,9 @@ import py.gov.mitic.htv.exceptions.TramiteException;
 public class CertificadoPdfService {
     public record Item(String etiqueta, String valor) {}
     public record Grupo(String titulo, List<Item> campos) {}
-    public record Contenido(List<Grupo> secciones, List<Item> firmantes) {}
+    /** La imagen no se serializa en los datos registrados del certificado; queda en el PDF y en el expediente. */
+    public record Foto(String etiqueta, @com.fasterxml.jackson.annotation.JsonIgnore byte[] imagen) {}
+    public record Contenido(List<Grupo> secciones, List<Item> firmantes, Foto foto) {}
     private static final Font NORMAL = new Font(Font.HELVETICA, 10);
     private static final Font NEGRITA = new Font(Font.HELVETICA, 10, Font.BOLD);
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss").withZone(ZoneId.of("America/Asuncion"));
@@ -55,16 +57,20 @@ public class CertificadoPdfService {
             centrado(doc, plantilla.titulo(), new Font(Font.HELVETICA, 18, Font.BOLD));
             centrado(doc, plantilla.subtitulo(), NORMAL);
             if (plantilla.leyenda() != null && !plantilla.leyenda().isBlank()) centrado(doc, plantilla.leyenda(), new Font(Font.HELVETICA, 8));
-            for (var seccion : contenido.secciones()) {
-                var tabla = new PdfPTable(1); tabla.setWidthPercentage(100); tabla.setSpacingBefore(9);
-                tabla.setHeaderRows(1);
-                var encabezado = new PdfPCell(new Phrase(seccion.titulo(), NEGRITA)); encabezado.setBackgroundColor(new Color(220, 220, 220));
-                encabezado.setBorder(Rectangle.NO_BORDER); encabezado.setPadding(4); tabla.addCell(encabezado);
-                for (var campo : seccion.campos()) {
-                    var texto = new Phrase(); texto.add(new Chunk(campo.etiqueta() + ": ", NEGRITA)); texto.add(new Chunk(campo.valor(), NORMAL));
-                    var celda = new PdfPCell(texto); celda.setBorder(Rectangle.NO_BORDER); celda.setPadding(3); tabla.addCell(celda);
-                }
-                doc.add(tabla);
+            if (contenido.foto() == null) for (var seccion : contenido.secciones()) doc.add(seccion(seccion));
+            else {
+                // Con foto: los datos a la izquierda y la imagen (proporción 3x4) a la derecha.
+                var cuerpo = new PdfPTable(new float[]{78, 22}); cuerpo.setWidthPercentage(100);
+                var datos = new PdfPCell(); datos.setBorder(Rectangle.NO_BORDER); datos.setPaddingRight(8);
+                for (var seccion : contenido.secciones()) datos.addElement(seccion(seccion));
+                cuerpo.addCell(datos);
+                var imagen = Image.getInstance(reducir(contenido.foto().imagen())); imagen.scaleToFit(96, 128);
+                imagen.setAlignment(Element.ALIGN_CENTER);
+                var foto = new PdfPCell(); foto.setBorder(Rectangle.NO_BORDER); foto.setPaddingTop(9);
+                foto.addElement(imagen);
+                var leyenda = new Paragraph(contenido.foto().etiqueta(), new Font(Font.HELVETICA, 8));
+                leyenda.setAlignment(Element.ALIGN_CENTER); foto.addElement(leyenda);
+                cuerpo.addCell(foto); doc.add(cuerpo);
             }
             if (!contenido.firmantes().isEmpty()) {
                 var firmas = new PdfPTable(contenido.firmantes().size()); firmas.setWidthPercentage(100); firmas.setSpacingBefore(24);
@@ -91,6 +97,35 @@ public class CertificadoPdfService {
         } catch (Exception e) {
             throw new TramiteException(500, "No se pudo generar el certificado. El trámite conserva su estado; vuelva a intentarlo.");
         }
+    }
+    /** Reduce a 360x480 como máximo y normaliza a JPEG RGB para acotar el tamaño del PDF. */
+    static byte[] reducir(byte[] original) throws java.io.IOException {
+        var origen = ImageIO.read(new java.io.ByteArrayInputStream(original));
+        if (origen == null) throw new java.io.IOException("Imagen ilegible");
+        double escala = Math.min(1d, Math.min(360d / origen.getWidth(), 480d / origen.getHeight()));
+        int ancho = Math.max(1, (int) Math.round(origen.getWidth() * escala));
+        int alto = Math.max(1, (int) Math.round(origen.getHeight() * escala));
+        var destino = new BufferedImage(ancho, alto, BufferedImage.TYPE_INT_RGB);
+        var g = destino.createGraphics();
+        try {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.setColor(Color.WHITE); g.fillRect(0, 0, ancho, alto);
+            g.drawImage(origen, 0, 0, ancho, alto, null);
+        } finally { g.dispose(); }
+        var salida = new ByteArrayOutputStream();
+        ImageIO.write(destino, "jpg", salida);
+        return salida.toByteArray();
+    }
+    private PdfPTable seccion(Grupo seccion) {
+        var tabla = new PdfPTable(1); tabla.setWidthPercentage(100); tabla.setSpacingBefore(9);
+        tabla.setHeaderRows(1);
+        var encabezado = new PdfPCell(new Phrase(seccion.titulo(), NEGRITA)); encabezado.setBackgroundColor(new Color(220, 220, 220));
+        encabezado.setBorder(Rectangle.NO_BORDER); encabezado.setPadding(4); tabla.addCell(encabezado);
+        for (var campo : seccion.campos()) {
+            var texto = new Phrase(); texto.add(new Chunk(campo.etiqueta() + ": ", NEGRITA)); texto.add(new Chunk(campo.valor(), NORMAL));
+            var celda = new PdfPCell(texto); celda.setBorder(Rectangle.NO_BORDER); celda.setPadding(3); tabla.addCell(celda);
+        }
+        return tabla;
     }
     private void centrado(Document d, String texto, Font font) throws DocumentException {
         if (texto == null || texto.isBlank()) return;

@@ -27,6 +27,7 @@ public class CertificadoService {
     private final FormularioService formularios;
     private final CatalogoService catalogos;
     private final CertificadoPdfService pdf;
+    private final TramiteArchivoStorage almacenamiento;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     @Value("${certificados.url-publica:http://localhost:8085/api/certificados/validar}")
@@ -108,7 +109,17 @@ public class CertificadoService {
         var grupos = plantilla.secciones().stream().map(s -> new CertificadoPdfService.Grupo(s.titulo(),
             s.campos().stream().map(c -> resolver(c, valores)).toList())).toList();
         var firmas = plantilla.firmantes().stream().map(c -> resolver(c, valores)).toList();
-        return new CertificadoPdfService.Contenido(grupos, firmas);
+        return new CertificadoPdfService.Contenido(grupos, firmas, foto(t, plantilla.foto()));
+    }
+    private CertificadoPdfService.Foto foto(Tramite t, CertificadoPlantilla.Foto foto) {
+        if (foto == null) return null;
+        // Primer archivo vigente del requisito; las imágenes ya fueron validadas por contenido al adjuntarse.
+        var archivo = tramites.archivos(t.getId()).stream()
+            .filter(a -> a.isActivo() && foto.requisito().equals(a.getRequisito())
+                && Set.of("image/png", "image/jpeg").contains(a.getMime()))
+            .min(Comparator.comparing(py.gov.mitic.htv.model.TramiteArchivo::getId));
+        exigir(!foto.obligatorio() || archivo.isPresent(), "Falta un dato obligatorio del certificado: " + foto.etiqueta());
+        return archivo.map(a -> new CertificadoPdfService.Foto(foto.etiqueta(), almacenamiento.leer(a.getReferencia()))).orElse(null);
     }
     private CertificadoPdfService.Item resolver(CertificadoPlantilla.Campo c, Map<String,String> valores) {
         var partes = new ArrayList<String>();

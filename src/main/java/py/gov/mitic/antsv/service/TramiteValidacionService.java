@@ -18,6 +18,8 @@ import py.gov.mitic.htv.model.TramiteRespuesta;
 public class TramiteValidacionService {
 
     private final ObjectMapper mapper;
+    private static final java.time.ZoneId ZONA = java.time.ZoneId.of("America/Asuncion");
+    private static final java.time.format.DateTimeFormatter FECHA = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public record Condicion(boolean visible, boolean requerido) {}
 
@@ -184,10 +186,21 @@ public class TramiteValidacionService {
                     v.isTextual() && v.asText().matches("[0-9]{4}-[0-9]{2}-[0-9]{2}"),
                     "Fecha inválida"
                 );
+                LocalDate fecha;
                 try {
-                    LocalDate.parse(v.asText());
+                    fecha = LocalDate.parse(v.asText());
                 } catch (Exception ex) {
                     throw new IllegalArgumentException("Fecha inválida");
+                }
+                // Límites en días relativos a la fecha actual de Paraguay.
+                var hoy = LocalDate.now(ZONA);
+                if (c.minimo() != null) {
+                    var minima = hoy.plusDays(c.minimo().longValue());
+                    comprobar(!fecha.isBefore(minima), "La fecha no puede ser anterior al " + minima.format(FECHA));
+                }
+                if (c.maximo() != null) {
+                    var maxima = hoy.plusDays(c.maximo().longValue());
+                    comprobar(!fecha.isAfter(maxima), "La fecha no puede ser posterior al " + maxima.format(FECHA));
                 }
             }
             case "BOOLEAN" -> comprobar(v.isBoolean(), "Debe elegir sí o no");

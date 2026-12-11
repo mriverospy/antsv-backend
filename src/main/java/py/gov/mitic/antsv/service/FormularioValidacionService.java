@@ -95,6 +95,11 @@ public class FormularioValidacionService {
                 c.minimo() == null || c.maximo() == null || c.minimo().compareTo(c.maximo()) <= 0,
                 "Rango numérico inválido"
             );
+            // En DATE, mínimo y máximo son días relativos a la fecha actual (0 = hoy, -365 = hace un año).
+            if ("DATE".equals(c.tipo())) exigir(
+                diasRelativos(c.minimo()) && diasRelativos(c.maximo()),
+                "Los límites de fecha deben ser días enteros entre -36500 y 36500"
+            );
             exigir(c.ayuda() == null || c.ayuda().length() <= 2000, "Ayuda demasiado extensa");
             exigir(c.opciones() != null && c.opciones().size() <= 500, "Opciones inválidas");
             if (Set.of("SELECT", "RADIO", "MULTISELECT").contains(c.tipo())) exigir(
@@ -230,5 +235,11 @@ public class FormularioValidacionService {
 
     public static void exigir(boolean condicion, String mensaje) {
         if (!condicion) throw new TramiteException(400, mensaje);
+    }
+
+    private static boolean diasRelativos(java.math.BigDecimal dias) {
+        return dias == null || (dias.stripTrailingZeros().scale() <= 0
+            && dias.compareTo(java.math.BigDecimal.valueOf(-36500)) >= 0
+            && dias.compareTo(java.math.BigDecimal.valueOf(36500)) <= 0);
     }
 }
