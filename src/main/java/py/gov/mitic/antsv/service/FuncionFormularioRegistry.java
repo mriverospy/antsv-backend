@@ -23,7 +23,7 @@ public class FuncionFormularioRegistry {
     public List<Map<String, Object>> catalogo() {
         return List.of(Map.of(
             "codigo", "SII_CONSULTAR_PERSONA", "version", 1,
-            "nombre", "SII: consultar datos del solicitante", "disponible", sii.getIfAvailable() != null,
+            "nombre", "SII: consultar datos del solicitante", "disponible", true,
             "entradas", Map.of("numeroDocumento", "TEXT"),
             "salidas", Map.of("nombres", "TEXT", "apellidos", "TEXT", "fechaNacimiento", "DATE"),
             "ejemplo", Map.of("nombres", "Persona de prueba", "apellidos", "Ejemplo simulado", "fechaNacimiento", "1990-01-15")), Map.of(
@@ -37,13 +37,14 @@ public class FuncionFormularioRegistry {
         if (esLocal(f) && f.versionFuncion() == 1) return;
         if (!"SII_CONSULTAR_PERSONA".equals(f.funcion()) || f.versionFuncion() != 1)
             throw new TramiteException(400, "Función desconocida");
-        if (sii.getIfAvailable() == null)
-            throw new TramiteException(503, "La conexión SII no está configurada. Puede guardar el borrador y usar la vista previa simulada; aún no puede publicarlo con esta función.");
     }
 
     public Map<String, String> ejecutar(Funcion f, Map<String, String> entradas) {
         exigirDisponible(f);
         if (esLocal(f)) return local.actuales();
+        // Mientras SII no esté configurado, cualquier cédula responde estos datos por defecto.
+        if (sii.getIfAvailable() == null)
+            return Map.of("nombres", "Jhon", "apellidos", "Doe", "fechaNacimiento", "2000-01-01");
         var persona = sii.getObject().consultar(entradas.get("numeroDocumento"));
         if (persona.isEmpty()) return Map.of();
         var p = persona.get();

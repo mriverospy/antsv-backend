@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificación de certificado · ANTSV</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font:16px/1.5 "Manrope","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:#10233a;
+ background:radial-gradient(1200px 600px at 100% 0,#e8f0fb,transparent 60%),#f3f6fb;
+ display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);min-height:100vh}
+.hero{position:relative;margin:18px 0 18px 18px;border-radius:32px;overflow:hidden;color:#fff;
+ background:radial-gradient(900px 500px at 110% -10%,rgba(74,134,200,.55),transparent 60%),
+ radial-gradient(600px 400px at -10% 110%,rgba(211,47,55,.28),transparent 60%),
+ linear-gradient(160deg,#0b3d72 0%,#062e58 50%,#031b36 100%);box-shadow:0 40px 80px -40px rgba(2,20,40,.7)}
+.ruta{position:absolute;inset:0;width:100%;height:100%}
+.ruta path{fill:none}
+.calzada{stroke:rgba(255,255,255,.06);stroke-width:120}
+.borde{stroke:rgba(255,255,255,.18);stroke-width:2}
+.carril{stroke:#f2b705;stroke-width:4;stroke-dasharray:26 22;opacity:.85;animation:avanzar 3s linear infinite}
+@keyframes avanzar{to{stroke-dashoffset:-96}}
+.hero-contenido{position:relative;z-index:1;display:flex;flex-direction:column;justify-content:space-between;gap:2.5rem;height:100%;padding:3rem 3.25rem}
+.logo{width:230px;height:auto}
+.sobretitulo{display:block;font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:rgba(255,255,255,.7);margin-bottom:1rem}
+.hero h1{margin:0;font-size:clamp(2rem,3.4vw,3rem);line-height:1.1;font-weight:800;letter-spacing:-.02em}
+.hero h1 span{color:#f2b705}
+.hero p{max-width:30rem;margin:1.25rem 0 0;color:rgba(255,255,255,.78);font-size:1.02rem}
+.pie{font-size:.82rem;color:rgba(255,255,255,.6)}
+.panel{display:flex;align-items:center;justify-content:center;padding:3rem 2rem}
+.tarjeta{width:100%;max-width:520px;background:#fff;border:1px solid #e3e9f2;border-radius:28px;
+ box-shadow:0 30px 60px -30px rgba(6,46,88,.35);overflow:hidden}
+.tarjeta-cabecera{position:relative;padding:2rem 2.25rem 1.5rem;border-bottom:1px solid #eef2f7}
+.tarjeta-cabecera::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#062e58,#2f6fb5,#d32f37)}
+.sello{display:inline-flex;align-items:center;gap:.5rem;padding:.4rem .85rem .4rem .45rem;border-radius:999px;
+ background:#e7f7ef;color:#0b6b4a;font-weight:800;font-size:.82rem;letter-spacing:.04em;text-transform:uppercase}
+.sello svg{width:24px;height:24px;flex:none}
+.tarjeta h2{margin:1rem 0 .35rem;font-size:1.5rem;line-height:1.2;color:#062e58;letter-spacing:-.01em}
+.tarjeta-cabecera p{margin:0;color:#5b6b80;font-size:.95rem}
+dl{margin:0;padding:.5rem 2.25rem 1.75rem}
+.dato{padding:1rem 0;border-bottom:1px solid #eef2f7}
+.dato:last-child{border-bottom:0}
+dt{font-size:.72rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#6b7a90;margin-bottom:.3rem}
+dd{margin:0;font-weight:700;color:#10233a;overflow-wrap:anywhere}
+.folio dd{font-size:1.25rem;color:#062e58}
+.huella dd{font:500 .82rem/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:#33475e;
+ background:#f5f8fc;border:1px solid #e3e9f2;border-radius:12px;padding:.7rem .85rem}
+.nota{display:flex;gap:.65rem;margin:0 2.25rem 2rem;padding:.9rem 1rem;border-radius:14px;background:#f0f5fc;color:#33475e;font-size:.85rem}
+.nota svg{width:20px;height:20px;flex:none;color:#2f6fb5;margin-top:.1rem}
+@media (max-width:900px){
+ body{grid-template-columns:1fr}
+ .hero{margin:12px 12px 0;border-radius:24px}
+ .hero-contenido{padding:2rem 1.75rem;gap:1.5rem}
+ .hero p,.pie{display:none}
+ .logo{width:180px}
+ .folio dd{font-size:1.05rem;white-space:nowrap}
+ .panel{padding:1.5rem 12px 2rem;align-items:flex-start}
+ .tarjeta-cabecera,dl{padding-left:1.5rem;padding-right:1.5rem}
+ .nota{margin:0 1.5rem 1.5rem}
+}
+@media (prefers-reduced-motion:reduce){.carril{animation:none}}
+</style>
+</head>
+<body>
+<section class="hero">
+ <svg class="ruta" viewBox="0 0 800 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <path class="calzada" d="M820 -20 C 560 120 520 300 600 480 S 520 820 180 940"/>
+  <path class="borde" d="M820 -20 C 560 120 520 300 600 480 S 520 820 180 940"/>
+  <path class="carril" d="M820 -20 C 560 120 520 300 600 480 S 520 820 180 940"/>
+ </svg>
+ <div class="hero-contenido">
+  <img class="logo" src="data:image/png;base64,{{logo}}" alt="Trámites ANTSV">
+  <div>
+   <span class="sobretitulo">Agencia Nacional de Tránsito y Seguridad Vial</span>
+   <h1>Verificación de<br><span>certificados.</span></h1>
+   <p>Esta página confirma que el certificado fue emitido por la ANTSV y que sus datos coinciden con el registro oficial.</p>
+  </div>
+  <span class="pie">República del Paraguay</span>
+ </div>
+</section>
+<main class="panel">
+ <article class="tarjeta">
+  <header class="tarjeta-cabecera">
+   <span class="sello">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#12a26b"/><path d="M7 12.5l3.2 3.2L17.5 8.5" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Certificado válido
+   </span>
+   <h2>Certificado registrado en ANTSV</h2>
+   <p>Los datos coinciden con el documento emitido.</p>
+  </header>
+  <dl>
+   <div class="dato folio"><dt>Folio</dt><dd>{{folio}}</dd></div>
+   <div class="dato"><dt>Trámite</dt><dd>{{tramite}}</dd></div>
+   <div class="dato"><dt>Fecha de emisión</dt><dd>{{fecha}}</dd></div>
+   <div class="dato huella"><dt>Huella digital SHA-256</dt><dd>{{sha256}}</dd></div>
+  </dl>
+  <div class="nota">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 11v6M12 7.5v.01" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+   <span>Compará el folio con el impreso en el certificado. Si no coinciden, el documento no es válido.</span>
+  </div>
+ </article>
+</main>
+</body>
+</html>

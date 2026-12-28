@@ -36,21 +36,23 @@ public class CertificadoController {
             .header(HttpHeaders.CACHE_CONTROL,"no-store").body(a.bytes());
     }
     @GetMapping(value="/certificados/validar/{codigo}", produces=MediaType.TEXT_HTML_VALUE)
-    public ResponseEntity<String> verificar(@PathVariable String codigo) {
+    public ResponseEntity<String> verificar(@PathVariable String codigo) throws java.io.IOException {
         var datos = certificados.verificar(codigo);
         String fecha = java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")
             .withZone(java.time.ZoneId.of("America/Asuncion")).format(java.time.Instant.parse(datos.get("emitidoEn").toString()));
-        String html = "<!doctype html><html lang='es'><meta charset='utf-8'><meta name='viewport' content='width=device-width'><title>Verificación de certificado ANTSV</title>"
-            + "<style>body{font:16px system-ui;margin:3rem auto;padding:1rem;max-width:720px;color:#182b40}dt{font-weight:bold;margin-top:1.2rem}dd{margin:0;overflow-wrap:anywhere}</style>"
-            + "<body><main><h1>Certificado registrado en ANTSV</h1><dl>"
-            + dato("Folio", datos.get("folio").toString()) + dato("Trámite", datos.get("tramite").toString())
-            + dato("Fecha de emisión", fecha) + dato("Huella digital SHA-256", datos.get("sha256").toString());
+        String html = recurso("certificados/validacion.html")
+            .replace("{{logo}}", java.util.Base64.getEncoder().encodeToString(
+                new org.springframework.core.io.ClassPathResource("certificados/logo-blanco.png").getContentAsByteArray()))
+            .replace("{{folio}}", HtmlUtils.htmlEscape(datos.get("folio").toString()))
+            .replace("{{tramite}}", HtmlUtils.htmlEscape(datos.get("tramite").toString()))
+            .replace("{{fecha}}", fecha)
+            .replace("{{sha256}}", HtmlUtils.htmlEscape(datos.get("sha256").toString()));
         return ResponseEntity.ok().header(HttpHeaders.CACHE_CONTROL,"no-store")
             .header("X-Content-Type-Options", "nosniff")
-            .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'")
-            .body(html + "</dl></main></body></html>");
+            .header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
+            .body(html);
     }
-    private String dato(String etiqueta, String valor) {
-        return "<dt>" + etiqueta + "</dt><dd>" + HtmlUtils.htmlEscape(valor) + "</dd>";
+    private String recurso(String ruta) throws java.io.IOException {
+        return new org.springframework.core.io.ClassPathResource(ruta).getContentAsString(StandardCharsets.UTF_8);
     }
 }
